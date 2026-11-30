@@ -1,9 +1,18 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
   <title>Goth Hosting // Public Ephemeral Cloud VMs</title>
+
+  <script
+    src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+    async
+    defer>
+  </script>
+
   <style>
     :root {
       --bg: #09090d;
@@ -14,10 +23,21 @@
       --live: #22c55e;
       --text: #e6e1f0;
       --muted: #8b829e;
+      --danger: #ef4444;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
     body {
-      background: radial-gradient(circle at top, #171124 0%, var(--bg) 65%);
+      background: radial-gradient(
+        circle at top,
+        #171124 0%,
+        var(--bg) 65%
+      );
       color: var(--text);
       font-family: 'Segoe UI', system-ui, monospace;
       min-height: 100vh;
@@ -26,13 +46,20 @@
       align-items: center;
       padding: 2.5rem 1rem;
     }
-    header { text-align: center; max-width: 680px; margin-bottom: 2rem; }
+
+    header {
+      text-align: center;
+      max-width: 680px;
+      margin-bottom: 2rem;
+    }
+
     h1 {
       font-size: 2.4rem;
       letter-spacing: 2px;
       text-transform: uppercase;
       text-shadow: 0 0 18px var(--accent-glow);
     }
+
     .badge {
       display: inline-block;
       margin-top: 0.6rem;
@@ -42,6 +69,7 @@
       font-size: 0.8rem;
       color: #d8b4fe;
     }
+
     .status-box {
       width: 100%;
       max-width: 860px;
@@ -56,6 +84,7 @@
       justify-content: space-between;
       gap: 1rem;
     }
+
     .dot {
       display: inline-block;
       width: 10px;
@@ -64,14 +93,23 @@
       background: #64748b;
       margin-right: 0.5rem;
     }
-    .dot.online { background: var(--live); box-shadow: 0 0 10px var(--live); }
+
+    .dot.online {
+      background: var(--live);
+      box-shadow: 0 0 10px var(--live);
+    }
+
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      grid-template-columns: repeat(
+        auto-fit,
+        minmax(260px, 1fr)
+      );
       gap: 1.25rem;
       width: 100%;
       max-width: 860px;
     }
+
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -81,9 +119,26 @@
       flex-direction: column;
       justify-content: space-between;
     }
-    .card h2 { font-size: 1.2rem; margin-bottom: 0.5rem; color: #f3e8ff; }
-    .card p { font-size: 0.9rem; color: var(--muted); line-height: 1.5; margin-bottom: 1.2rem; }
-    .specs { font-size: 0.8rem; color: #c084fc; margin-bottom: 1.2rem; }
+
+    .card h2 {
+      font-size: 1.2rem;
+      margin-bottom: 0.5rem;
+      color: #f3e8ff;
+    }
+
+    .card p {
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.5;
+      margin-bottom: 1.2rem;
+    }
+
+    .specs {
+      font-size: 0.8rem;
+      color: #c084fc;
+      margin-bottom: 1.2rem;
+    }
+
     .btn {
       display: inline-block;
       text-align: center;
@@ -96,92 +151,394 @@
       font-weight: 600;
       cursor: pointer;
       box-shadow: 0 0 14px var(--accent-glow);
+      transition: 0.2s;
     }
-    .btn.live { background: var(--live); color: #052e16; box-shadow: 0 0 14px rgba(34, 197, 94, 0.4); }
-    .btn.disabled { background: #272235; color: var(--muted); pointer-events: none; box-shadow: none; }
-    footer { margin-top: 3rem; font-size: 0.8rem; color: var(--muted); text-align: center; }
+
+    .btn:hover {
+      filter: brightness(1.15);
+      transform: translateY(-1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: wait;
+      transform: none;
+    }
+
+    .btn.live {
+      background: var(--live);
+      color: #052e16;
+      box-shadow: 0 0 14px rgba(34, 197, 94, 0.4);
+    }
+
+    .btn.disabled {
+      background: #272235;
+      color: var(--muted);
+      pointer-events: none;
+      box-shadow: none;
+    }
+
+    .info-box {
+      width: 100%;
+      max-width: 860px;
+      margin-top: 1.25rem;
+      padding: 1rem 1.1rem;
+      border-radius: 10px;
+      background: rgba(157, 78, 221, 0.08);
+      border: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: #d8b4fe;
+      line-height: 1.6;
+    }
+
+    .verification {
+      margin-top: 1rem;
+    }
+
+    footer {
+      margin-top: 3rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    @media (max-width: 500px) {
+      h1 {
+        font-size: 1.8rem;
+      }
+
+      .status-box {
+        padding: 1rem;
+      }
+    }
   </style>
 </head>
+
 <body>
+
   <header>
     <h1>Goth Hosting</h1>
-    <div class="badge">Public 2-Hour Ephemeral QEMU Nodes • No VPN Required</div>
+    <div class="badge">
+      Public 2-Hour Ephemeral QEMU Nodes • No VPN Required
+    </div>
   </header>
 
   <section class="status-box">
     <div>
-      <div><span id="status-dot" class="dot"></span><strong id="status-text">Checking node status...</strong></div>
-      <div id="status-meta" style="font-size: 0.8rem; color: var(--muted); margin-top: 0.3rem;"></div>
+      <div>
+        <span id="status-dot" class="dot"></span>
+        <strong id="status-text">Checking node status...</strong>
+      </div>
+
+      <div
+        id="status-meta"
+        style="font-size:0.8rem;color:var(--muted);margin-top:0.3rem;">
+      </div>
     </div>
-    <a id="console-btn" class="btn disabled" href="#" target="_blank" rel="noopener">No Active Console</a>
+
+    <a
+      id="console-btn"
+      class="btn disabled"
+      href="#"
+      target="_blank"
+      rel="noopener noreferrer">
+      No Active Console
+    </a>
   </section>
 
   <main class="grid">
+
     <div class="card">
       <div>
         <h2>Node 01 // Alpine Linux</h2>
-        <p>Lightweight x86_64 Linux VM running inside QEMU with public browser console access.</p>
-        <div class="specs">2 vCPU • 2 GB RAM • 120 Min Uptime</div>
+
+        <p>
+          Lightweight x86_64 Linux virtual machine running
+          inside QEMU with public browser console access.
+        </p>
+
+        <div class="specs">
+          2 vCPU • 2 GB RAM • 120 Min Uptime
+        </div>
       </div>
-      <button class="btn" onclick="launchNode()">Start 2h Node</button>
+
+      <button
+        id="default-launch"
+        class="btn"
+        onclick="launchNode(false)">
+        Start 2h Node
+      </button>
     </div>
 
     <div class="card">
       <div>
         <h2>Node 02 // Custom ISO</h2>
-        <p>Boot any direct bootable ISO URL inside QEMU and share the public web console link.</p>
-        <div class="specs">Custom ISO URL • 120 Min Uptime</div>
+
+        <p>
+          Boot a custom bootable ISO URL inside QEMU
+          and access the public web console.
+        </p>
+
+        <div class="specs">
+          Custom ISO URL • Configurable RAM • 120 Min Uptime
+        </div>
       </div>
-      <button class="btn" onclick="launchNode()">Configure &amp; Boot</button>
+
+      <button
+        id="custom-launch"
+        class="btn"
+        onclick="launchNode(true)">
+        Configure &amp; Boot
+      </button>
     </div>
+
   </main>
 
+  <div class="info-box">
+    <strong>Goth Hosting Console</strong>
+
+    <p id="launch-message" style="margin-top:0.4rem;">
+      Ready to launch your virtual machine.
+    </p>
+
+    <div class="verification">
+      <div
+        class="cf-turnstile"
+        data-sitekey="YOUR_TURNSTILE_SITE_KEY">
+      </div>
+    </div>
+  </div>
+
   <footer>
-    Publicly hosted on GitHub Pages • Every QEMU session auto-terminates and wipes local runner disks after 120 minutes.
+    Hosted on GitHub Pages • QEMU sessions automatically
+    terminate after 120 minutes.
+    <br />
+    Goth Hosting Platform
   </footer>
 
   <script>
-    const GITHUB_USER = "chloesamsonw-a11y";
-    const GITHUB_REPO = "bookish-parakeet";
+    // ==============================================
+    // GOTH HOSTING CONFIGURATION
+    // ==============================================
 
-    function launchNode() {
-      window.open(
-        `https://github.com/${GITHUB_USER}/${GITHUB_REPO}/actions/workflows/goth-host.yml`,
-        "_blank"
-      );
+    const WORKER_URL = "YOUR_WORKER_URL";
+
+    const DEFAULT_ISO =
+      "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86_64/alpine-virt-3.20.3-x86_64.iso";
+
+    const STATUS_URL = "./status.json";
+
+    let launching = false;
+
+    // ==============================================
+    // USER MESSAGES
+    // ==============================================
+
+    function showMessage(text) {
+      document.getElementById("launch-message").textContent = text;
     }
 
-    async function refreshStatus() {
-      try {
-        const res = await fetch(`./status.json?t=${Date.now()}`);
-        const data = await res.json();
-        const dot = document.getElementById("status-dot");
-        const text = document.getElementById("status-text");
-        const meta = document.getElementById("status-meta");
-        const btn = document.getElementById("console-btn");
+    // ==============================================
+    // LAUNCH REAL QEMU WORKFLOW
+    // ==============================================
 
-        if (data.status === "online" && data.url) {
-          dot.classList.add("online");
-          text.textContent = `LIVE: ${data.os}`;
-          meta.textContent = `Auto-shutdown at ${data.expiresAt}`;
-          btn.href = `${data.url}/vnc.html?autoconnect=true&resize=scale`;
-          btn.textContent = "Open Public Browser Console";
-          btn.className = "btn live";
-        } else {
-          dot.classList.remove("online");
-          text.textContent = "All Nodes Offline";
-          meta.textContent = "Click 'Start 2h Node' below to boot a public session.";
-          btn.href = "#";
-          btn.textContent = "No Active Console";
-          btn.className = "btn disabled";
+    async function launchNode(custom) {
+      if (launching) return;
+
+      let osName = "Alpine-Linux-x86_64";
+      let isoUrl = DEFAULT_ISO;
+      let ramMb = "2048";
+
+      if (custom) {
+        isoUrl = prompt(
+          "Direct bootable ISO download URL:",
+          DEFAULT_ISO
+        );
+
+        if (!isoUrl) return;
+
+        osName = prompt(
+          "Instance label:",
+          "Custom-ISO-Node"
+        );
+
+        if (!osName) return;
+
+        ramMb = prompt(
+          "RAM in MB (512-4096):",
+          "2048"
+        );
+
+        if (!ramMb) return;
+      }
+
+      osName = osName.trim();
+      isoUrl = isoUrl.trim();
+      ramMb = ramMb.trim();
+
+      if (!osName || osName.length > 60) {
+        showMessage("Instance name must be 1-60 characters.");
+        return;
+      }
+
+      if (
+        !/^[0-9]+$/.test(ramMb) ||
+        Number(ramMb) < 512 ||
+        Number(ramMb) > 4096
+      ) {
+        showMessage("RAM must be between 512 and 4096 MB.");
+        return;
+      }
+
+      try {
+        const parsedUrl = new URL(isoUrl);
+
+        if (parsedUrl.protocol !== "https:") {
+          throw new Error("ISO URL must use HTTPS.");
         }
-      } catch (e) {
-        document.getElementById("status-text").textContent = "Status unavailable";
+      } catch (error) {
+        showMessage("Please enter a valid HTTPS ISO URL.");
+        return;
+      }
+
+      if (!window.turnstile) {
+        showMessage("Security verification is still loading.");
+        return;
+      }
+
+      const turnstileToken = window.turnstile.getResponse();
+
+      if (!turnstileToken) {
+        showMessage("Please complete the security verification.");
+        return;
+      }
+
+      launching = true;
+
+      const buttons = [
+        document.getElementById("default-launch"),
+        document.getElementById("custom-launch")
+      ];
+
+      buttons.forEach(button => button.disabled = true);
+
+      showMessage("Sending VM launch request...");
+
+      try {
+        const response = await fetch(WORKER_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            os_name: osName,
+            iso_url: isoUrl,
+            ram_mb: ramMb,
+            turnstileToken: turnstileToken
+          })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            result.message || result.error || "Launch request failed."
+          );
+        }
+
+        showMessage(
+          "Launch accepted! Your QEMU VM is being prepared. " +
+          "The status display will update when the console is ready."
+        );
+
+        window.turnstile.reset();
+
+      } catch (error) {
+        showMessage("Launch failed: " + error.message);
+
+        if (window.turnstile) {
+          window.turnstile.reset();
+        }
+
+      } finally {
+        launching = false;
+        buttons.forEach(button => button.disabled = false);
       }
     }
 
+    // ==============================================
+    // LIVE VM STATUS
+    // ==============================================
+
+    async function refreshStatus() {
+      try {
+        const response = await fetch(
+          STATUS_URL + "?t=" + Date.now(),
+          {
+            cache: "no-store"
+          }
+        );
+
+        if (!response.ok) {
+          throw new Error("Status unavailable");
+        }
+
+        const data = await response.json();
+
+        const dot = document.getElementById("status-dot");
+        const text = document.getElementById("status-text");
+        const meta = document.getElementById("status-meta");
+        const button = document.getElementById("console-btn");
+
+        if (data.status === "online" && data.url) {
+          const consoleUrl = new URL(data.url);
+
+          if (consoleUrl.protocol !== "https:") {
+            throw new Error("Invalid console URL");
+          }
+
+          dot.classList.add("online");
+
+          text.textContent = "LIVE: " + data.os;
+
+          meta.textContent =
+            "Auto-shutdown at " + data.expiresAt;
+
+          button.href =
+            consoleUrl.origin +
+            "/vnc.html?autoconnect=true&resize=scale";
+
+          button.textContent = "Open Public Browser Console";
+
+          button.className = "btn live";
+
+        } else {
+          dot.classList.remove("online");
+
+          text.textContent = "All Nodes Offline";
+
+          meta.textContent =
+            "Click Start 2h Node below to boot a public session.";
+
+          button.href = "#";
+          button.textContent = "No Active Console";
+          button.className = "btn disabled";
+        }
+
+      } catch (error) {
+        document.getElementById("status-text").textContent =
+          "Status unavailable";
+      }
+    }
+
+    // ==============================================
+    // INITIALIZE
+    // ==============================================
+
     refreshStatus();
+
     setInterval(refreshStatus, 15000);
   </script>
+
 </body>
 </html>

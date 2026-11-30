@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Goth Hosting // Ephemeral Cloud VMs</title>
+  <title>Goth Hosting // Public Ephemeral Cloud VMs</title>
   <style>
     :root {
       --bg: #09090d;
@@ -11,6 +11,7 @@
       --border: #272235;
       --accent: #9d4edd;
       --accent-glow: rgba(157, 78, 221, 0.35);
+      --live: #22c55e;
       --text: #e6e1f0;
       --muted: #8b829e;
     }
@@ -25,7 +26,7 @@
       align-items: center;
       padding: 2.5rem 1rem;
     }
-    header { text-align: center; max-width: 680px; margin-bottom: 2.5rem; }
+    header { text-align: center; max-width: 680px; margin-bottom: 2rem; }
     h1 {
       font-size: 2.4rem;
       letter-spacing: 2px;
@@ -41,6 +42,29 @@
       font-size: 0.8rem;
       color: #d8b4fe;
     }
+    .status-box {
+      width: 100%;
+      max-width: 860px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #64748b;
+      margin-right: 0.5rem;
+    }
+    .dot.online { background: var(--live); box-shadow: 0 0 10px var(--live); }
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -60,7 +84,10 @@
     .card h2 { font-size: 1.2rem; margin-bottom: 0.5rem; color: #f3e8ff; }
     .card p { font-size: 0.9rem; color: var(--muted); line-height: 1.5; margin-bottom: 1.2rem; }
     .specs { font-size: 0.8rem; color: #c084fc; margin-bottom: 1.2rem; }
-    button {
+    .btn {
+      display: inline-block;
+      text-align: center;
+      text-decoration: none;
       background: var(--accent);
       color: #fff;
       border: none;
@@ -69,40 +96,48 @@
       font-weight: 600;
       cursor: pointer;
       box-shadow: 0 0 14px var(--accent-glow);
-      transition: transform 0.15s ease, opacity 0.15s ease;
     }
-    button:hover { transform: translateY(-1px); opacity: 0.92; }
+    .btn.live { background: var(--live); color: #052e16; box-shadow: 0 0 14px rgba(34, 197, 94, 0.4); }
+    .btn.disabled { background: #272235; color: var(--muted); pointer-events: none; box-shadow: none; }
     footer { margin-top: 3rem; font-size: 0.8rem; color: var(--muted); text-align: center; }
   </style>
 </head>
 <body>
   <header>
     <h1>Goth Hosting</h1>
-    <div class="badge">2-Hour Ephemeral QEMU Nodes • Auto-Wipe on Shutdown</div>
+    <div class="badge">Public 2-Hour Ephemeral QEMU Nodes • No VPN Required</div>
   </header>
+
+  <section class="status-box">
+    <div>
+      <div><span id="status-dot" class="dot"></span><strong id="status-text">Checking node status...</strong></div>
+      <div id="status-meta" style="font-size: 0.8rem; color: var(--muted); margin-top: 0.3rem;"></div>
+    </div>
+    <a id="console-btn" class="btn disabled" href="#" target="_blank" rel="noopener">No Active Console</a>
+  </section>
 
   <main class="grid">
     <div class="card">
       <div>
         <h2>Node 01 // Alpine Linux</h2>
-        <p>Ultra-fast lightweight x86_64 Linux VM running inside QEMU. Boots in seconds and stays responsive under software emulation.</p>
+        <p>Lightweight x86_64 Linux VM running inside QEMU with public browser console access.</p>
         <div class="specs">2 vCPU • 2 GB RAM • 120 Min Uptime</div>
       </div>
-      <button onclick="launchNode()">Deploy 2h Session</button>
+      <button class="btn" onclick="launchNode()">Start 2h Node</button>
     </div>
 
     <div class="card">
       <div>
         <h2>Node 02 // Custom ISO</h2>
-        <p>Boot any custom Linux or experimental OS image URL directly via QEMU with Tailscale or noVNC browser console access.</p>
-        <div class="specs">Custom Image URL • 120 Min Uptime</div>
+        <p>Boot any direct bootable ISO URL inside QEMU and share the public web console link.</p>
+        <div class="specs">Custom ISO URL • 120 Min Uptime</div>
       </div>
-      <button onclick="launchNode()">Configure &amp; Boot</button>
+      <button class="btn" onclick="launchNode()">Configure &amp; Boot</button>
     </div>
   </main>
 
   <footer>
-    Hosted on GitHub Pages • All QEMU instances terminate and wipe local runner disks after 120 minutes.
+    Publicly hosted on GitHub Pages • Every QEMU session auto-terminates and wipes local runner disks after 120 minutes.
   </footer>
 
   <script>
@@ -115,6 +150,38 @@
         "_blank"
       );
     }
+
+    async function refreshStatus() {
+      try {
+        const res = await fetch(`./status.json?t=${Date.now()}`);
+        const data = await res.json();
+        const dot = document.getElementById("status-dot");
+        const text = document.getElementById("status-text");
+        const meta = document.getElementById("status-meta");
+        const btn = document.getElementById("console-btn");
+
+        if (data.status === "online" && data.url) {
+          dot.classList.add("online");
+          text.textContent = `LIVE: ${data.os}`;
+          meta.textContent = `Auto-shutdown at ${data.expiresAt}`;
+          btn.href = `${data.url}/vnc.html?autoconnect=true&resize=scale`;
+          btn.textContent = "Open Public Browser Console";
+          btn.className = "btn live";
+        } else {
+          dot.classList.remove("online");
+          text.textContent = "All Nodes Offline";
+          meta.textContent = "Click 'Start 2h Node' below to boot a public session.";
+          btn.href = "#";
+          btn.textContent = "No Active Console";
+          btn.className = "btn disabled";
+        }
+      } catch (e) {
+        document.getElementById("status-text").textContent = "Status unavailable";
+      }
+    }
+
+    refreshStatus();
+    setInterval(refreshStatus, 15000);
   </script>
 </body>
 </html>

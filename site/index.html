@@ -2,342 +2,232 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Goth Hosting</title>
-  <style>
-    * { box-sizing: border-box; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Goth Hosting</title>
 
-    body {
-      margin: 0;
-      min-height: 100vh;
-      background: #100b19;
-      color: #f5edff;
-      font-family: Arial, sans-serif;
-    }
+<style>
+* { box-sizing: border-box; }
 
-    header {
-      padding: 25px 7%;
-      border-bottom: 1px solid #30213e;
-      background: #170f22;
-    }
+body {
+  margin: 0;
+  background: #100b19;
+  color: #f5edff;
+  font-family: Arial, sans-serif;
+}
 
-    header h1 {
-      margin: 0;
-      color: #c69aff;
-      font-size: 27px;
-    }
+header {
+  padding: 25px 7%;
+  background: #170f22;
+  border-bottom: 1px solid #30213e;
+}
 
-    header p {
-      margin: 7px 0 0;
-      color: #a99ab8;
-    }
+header h1 { color: #c69aff; margin: 0; }
+header p { color: #a99ab8; }
 
-    main {
-      width: min(1050px, 90%);
-      margin: 35px auto;
-    }
+main { width: 90%; max-width: 1000px; margin: 35px auto; }
 
-    .status-panel {
-      padding: 22px;
-      margin-bottom: 25px;
-      background: #1d1429;
-      border: 1px solid #49325e;
-      border-radius: 15px;
-    }
+.panel, .node {
+  background: #1d1429;
+  border: 1px solid #49325e;
+  border-radius: 14px;
+  padding: 22px;
+  margin-bottom: 20px;
+}
 
-    .status-heading {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
+.status {
+  display: inline-block;
+  padding: 7px 13px;
+  border-radius: 20px;
+  background: #493b55;
+}
 
-    .status-heading h2 { margin: 0; }
+.online { background: #174c36; color: #8dffc1; }
+.starting { background: #554019; color: #ffe09a; }
 
-    #statusBadge {
-      padding: 7px 13px;
-      border-radius: 20px;
-      background: #493b55;
-      color: #e7d8f5;
-      font-size: 13px;
-    }
+.nodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 18px;
+}
 
-    #statusBadge.online {
-      background: #174c36;
-      color: #8dffc1;
-    }
+.node h3 { color: #d2aaff; }
+.node p { color: #b9a9c9; line-height: 1.7; }
 
-    #statusBadge.starting {
-      background: #554019;
-      color: #ffe09a;
-    }
+button {
+  width: 100%;
+  padding: 13px;
+  margin-top: 10px;
+  background: #a66aff;
+  color: #170d24;
+  border: 0;
+  border-radius: 9px;
+  font-weight: bold;
+  cursor: pointer;
+}
 
-    #statusDetails {
-      margin-top: 13px;
-      color: #b9a9c9;
-      line-height: 1.7;
-    }
+button:hover { background: #bd91ff; }
 
-    .console-link {
-      display: none;
-      margin-top: 15px;
-      padding: 12px 17px;
-      background: #a66aff;
-      color: #170d24;
-      text-decoration: none;
-      font-weight: bold;
-      border-radius: 9px;
-      width: fit-content;
-    }
+input, select {
+  width: 100%;
+  padding: 12px;
+  margin: 8px 0;
+  border-radius: 8px;
+  border: 1px solid #49325e;
+  background: #100b19;
+  color: white;
+}
 
-    .section-title { margin: 30px 0 17px; }
+#message { color: #d4b8ff; line-height: 1.7; }
 
-    .nodes {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 18px;
-    }
+.console {
+  display: none;
+  color: #d2aaff;
+  margin-top: 15px;
+}
 
-    .node {
-      padding: 22px;
-      border: 1px solid #392748;
-      border-radius: 15px;
-      background: #1a1225;
-    }
-
-    .node h3 {
-      margin-top: 0;
-      color: #d2aaff;
-    }
-
-    .node p {
-      color: #b9a9c9;
-      line-height: 1.7;
-    }
-
-    button {
-      width: 100%;
-      padding: 13px;
-      margin-top: 10px;
-      border: 0;
-      border-radius: 9px;
-      background: #a66aff;
-      color: #170d24;
-      font-size: 15px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-
-    button:hover { background: #bd91ff; }
-
-    button:disabled {
-      opacity: .5;
-      cursor: not-allowed;
-    }
-
-    .custom-input {
-      width: 100%;
-      margin: 7px 0 10px;
-      padding: 12px;
-      border: 1px solid #49325e;
-      border-radius: 8px;
-      background: #100b19;
-      color: white;
-    }
-
-    #message {
-      margin-top: 20px;
-      color: #d4b8ff;
-      line-height: 1.6;
-    }
-
-    footer {
-      padding: 25px;
-      text-align: center;
-      color: #786a86;
-    }
-  </style>
+footer { text-align: center; padding: 25px; color: #786a86; }
+</style>
 </head>
 
 <body>
-  <header>
-    <h1>Goth Hosting</h1>
-    <p>Your cloud desktop. Your temporary machine.</p>
-  </header>
+<header>
+  <h1>Goth Hosting</h1>
+  <p>Your cloud desktop. Your temporary machine.</p>
+</header>
 
-  <main>
-    <section class="status-panel">
-      <div class="status-heading">
-        <h2>Hosting Status</h2>
-        <span id="statusBadge">Checking...</span>
-      </div>
+<main>
+  <section class="panel">
+    <h2>Hosting Status</h2>
+    <span id="badge" class="status">Checking...</span>
+    <p id="details">Checking server availability...</p>
+    <a id="console" class="console" target="_blank" rel="noopener">
+      Open Browser Console
+    </a>
+  </section>
 
-      <div id="statusDetails">Checking server availability...</div>
+  <h2>Available Nodes</h2>
 
-      <a id="consoleLink" class="console-link"
-         href="#" target="_blank" rel="noopener">
-        Open Browser Console
-      </a>
+  <div class="nodes">
+    <section class="node">
+      <h3>Node 01 — Alpine Linux</h3>
+      <p>
+        Operating system: Alpine Linux<br>
+        CPU: 2 vCPU<br>
+        RAM: 2 GB<br>
+        Session: 120 minutes
+      </p>
+
+      <button onclick="launch(
+        'Alpine-Linux-x86_64',
+        'https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86_64/alpine-virt-3.20.3-x86_64.iso',
+        2048
+      )">
+        Start Alpine Linux
+      </button>
     </section>
 
-    <h2 class="section-title">Available Nodes</h2>
+    <section class="node">
+      <h3>Node 02 — Custom ISO</h3>
+      <p>Launch a compatible x86_64 bootable ISO.</p>
 
-    <div class="nodes">
-      <section class="node">
-        <h3>Node 01 — Alpine Linux</h3>
-        <p>
-          Operating system: Alpine Linux<br>
-          CPU: 2 vCPU<br>
-          RAM: 2 GB<br>
-          Session: Up to 120 minutes
-        </p>
-        <button onclick="launchVM('Alpine-Linux-x86_64',
-          'https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86_64/alpine-virt-3.20.3-x86_64.iso',
-          2048, this)">
-          Start Alpine Linux
-        </button>
-      </section>
+      <input id="iso" type="url" placeholder="Direct HTTPS ISO URL">
 
-      <section class="node">
-        <h3>Node 02 — Custom ISO</h3>
-        <p>Boot your own compatible x86_64 ISO image.</p>
+      <select id="ram">
+        <option value="1024">1 GB RAM</option>
+        <option value="2048" selected>2 GB RAM</option>
+        <option value="3072">3 GB RAM</option>
+        <option value="4096">4 GB RAM</option>
+      </select>
 
-        <label for="isoUrl">Direct ISO download URL</label>
-        <input class="custom-input" id="isoUrl" type="url"
-          placeholder="https://example.com/system.iso">
+      <button onclick="customLaunch()">Continue to Launch</button>
+    </section>
+  </div>
 
-        <label for="ramAmount">RAM (MB)</label>
-        <select class="custom-input" id="ramAmount">
-          <option value="1024">1 GB</option>
-          <option value="2048" selected>2 GB</option>
-          <option value="3072">3 GB</option>
-          <option value="4096">4 GB</option>
-        </select>
+  <p id="message"></p>
+</main>
 
-        <button onclick="launchCustom(this)">Start Custom ISO</button>
-      </section>
-    </div>
+<footer>Goth Hosting</footer>
 
-    <div id="message"></div>
-  </main>
+<script>
+const WORKFLOW_URL =
+  "https://github.com/chloesamsonw-a11y/bookish-parakeet/actions/workflows/goth-host.yml";
 
-  <footer>Goth Hosting</footer>
+const badge = document.getElementById("badge");
+const details = document.getElementById("details");
+const consoleLink = document.getElementById("console");
+const message = document.getElementById("message");
 
-  <script>
-    // Replace this with your deployed Cloudflare Worker URL.
-    const WORKER_URL = "https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev";
+function launch(os, iso, ram) {
+  const params = new URLSearchParams({
+    os_name: os,
+    iso_url: iso,
+    ram_mb: String(ram)
+  });
 
-    const badge = document.getElementById("statusBadge");
-    const details = document.getElementById("statusDetails");
-    const consoleLink = document.getElementById("consoleLink");
-    const message = document.getElementById("message");
+  message.textContent =
+    "Opening GitHub Actions. Review your VM settings and press Run workflow.";
 
-    async function updateStatus() {
-      try {
-        const response = await fetch("./status.json?t=" + Date.now(), {
-          cache: "no-store"
-        });
+  window.location.href =
+    WORKFLOW_URL + "?query=" + encodeURIComponent(params.toString());
+}
 
-        if (!response.ok) throw new Error("Status unavailable");
+function customLaunch() {
+  const iso = document.getElementById("iso").value.trim();
+  const ram = Number(document.getElementById("ram").value);
 
-        const data = await response.json();
+  if (!iso.startsWith("https://")) {
+    message.textContent = "Please enter a valid HTTPS ISO URL.";
+    return;
+  }
 
-        if (data.status === "online") {
-          badge.textContent = "ONLINE";
-          badge.className = "online";
-          details.innerHTML =
-            "Operating system: " + escapeHTML(data.os || "Unknown") +
-            "<br>Session expires: " + escapeHTML(data.expiresAt || "Unknown");
+  launch("Custom-ISO", iso, ram);
+}
 
-          consoleLink.href =
-            data.url + "/vnc.html?autoconnect=true&resize=scale";
-          consoleLink.style.display = "inline-block";
-        } else if (data.status === "starting") {
-          badge.textContent = "STARTING";
-          badge.className = "starting";
-          details.textContent = "Your virtual machine is starting...";
-          consoleLink.style.display = "none";
-        } else {
-          badge.textContent = "OFFLINE";
-          badge.className = "";
-          details.textContent = "No active virtual machine.";
-          consoleLink.style.display = "none";
-        }
-      } catch (error) {
-        badge.textContent = "UNKNOWN";
-        badge.className = "";
-        details.textContent = "Unable to retrieve hosting status.";
-        consoleLink.style.display = "none";
-      }
+async function updateStatus() {
+  try {
+    const response = await fetch("./status.json?t=" + Date.now(), {
+      cache: "no-store"
+    });
+
+    if (!response.ok) throw new Error("Status unavailable");
+
+    const data = await response.json();
+
+    if (data.status === "online") {
+      badge.textContent = "ONLINE";
+      badge.className = "status online";
+
+      details.textContent =
+        "OS: " + data.os + " | Expires: " + data.expiresAt;
+
+      consoleLink.href =
+        data.url + "/vnc.html?autoconnect=true&resize=scale";
+
+      consoleLink.style.display = "inline-block";
+
+    } else if (data.status === "starting") {
+      badge.textContent = "STARTING";
+      badge.className = "status starting";
+      details.textContent = "Your virtual machine is starting.";
+      consoleLink.style.display = "none";
+
+    } else {
+      badge.textContent = "OFFLINE";
+      badge.className = "status";
+      details.textContent = "No active virtual machine.";
+      consoleLink.style.display = "none";
     }
 
-    function escapeHTML(value) {
-      return String(value).replace(/[&<>"']/g, char => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#39;"
-      })[char]);
-    }
+  } catch {
+    badge.textContent = "UNKNOWN";
+    details.textContent = "Unable to retrieve hosting status.";
+    consoleLink.style.display = "none";
+  }
+}
 
-    async function launchVM(osName, isoUrl, ram, button) {
-      await sendLaunch(osName, isoUrl, ram, button);
-    }
-
-    async function launchCustom(button) {
-      const isoUrl = document.getElementById("isoUrl").value.trim();
-      const ram = Number(document.getElementById("ramAmount").value);
-
-      if (!isoUrl || !isoUrl.startsWith("https://")) {
-        message.textContent = "Enter a valid HTTPS ISO download URL.";
-        return;
-      }
-
-      await sendLaunch("Custom-ISO", isoUrl, ram, button);
-    }
-
-    async function sendLaunch(osName, isoUrl, ram, button) {
-      button.disabled = true;
-      message.textContent = "Sending launch request...";
-
-      try {
-        const response = await fetch(WORKER_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            os_name: osName,
-            iso_url: isoUrl,
-            ram_mb: ram
-          })
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(result.error || "Launch request failed.");
-        }
-
-        message.textContent =
-          "Launch request accepted. Your VM is being prepared.";
-
-        badge.textContent = "STARTING";
-        badge.className = "starting";
-        details.textContent = "Your virtual machine is starting...";
-        consoleLink.style.display = "none";
-
-        setTimeout(updateStatus, 5000);
-      } catch (error) {
-        message.textContent = "Error: " + error.message;
-      } finally {
-        button.disabled = false;
-      }
-    }
-
-    updateStatus();
-    setInterval(updateStatus, 15000);
-  </script>
+updateStatus();
+setInterval(updateStatus, 15000);
+</script>
 </body>
 </html>

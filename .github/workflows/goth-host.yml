@@ -1,107 +1,313 @@
+
 name: Goth Hosting Platform
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
+
   workflow_dispatch:
     inputs:
       os_name:
         description: "Instance label"
         required: true
         default: "Alpine-Linux-x86_64"
+        type: string
+
       iso_url:
         description: "Direct download URL for bootable ISO"
         required: true
         default: "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86_64/alpine-virt-3.20.3-x86_64.iso"
+        type: string
+
       ram_mb:
-        description: "VM RAM in MB (max 4096 recommended)"
+        description: "VM RAM in MB (512-4096)"
         required: true
         default: "2048"
+        type: string
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
+concurrency:
+  group: goth-hosting-platform
+  cancel-in-progress: false
+
 jobs:
+
+  # --------------------------------------------------
+  # GITHUB PAGES DEPLOYMENT ON REPOSITORY PUSH
+  # --------------------------------------------------
+
   deploy-site:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v3
         with:
-          path: "site"
-      - uses: actions/deploy-pages@v4
+          path: site
+
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  # --------------------------------------------------
+  # REAL QEMU VIRTUAL MACHINE
+  # --------------------------------------------------
 
   run-qemu-node:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 125
+
+    environment:
+      name: github-pages
+      url: ${{ steps.online-deployment.outputs.page_url }}
+
     steps:
-      - name: Checkout repo
+
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install QEMU, noVNC, and cloudflared
+      - name: Configure GitHub Pages
+        id: pages-configure
+        uses: actions/configure-pages@v5
+
+      # ------------------------------------------------
+      # LOAD RUNTIME .ENV
+      # ------------------------------------------------
+
+      - name: Create and load runtime .env
+        shell: bash
+        env:
+          INPUT_OS_NAME: ${{ inputs.os_name }}
+          INPUT_ISO_URL: ${{ inputs.iso_url }}
+          INPUT_RAM_MB: ${{ inputs.ram_mb }}
         run: |
+          set -euo pipefail
+          umask 077
+
+          # This creates a temporary .env on the runner.
+          # It does not read an ignored .env from your phone
+          # or another local machine.
+
+          {
+            printf 'OS_NAME=%q\n' "$INPUT_OS_NAME"
+            printf 'ISO_URL=%q\n' "$INPUT_ISO_URL"
+            printf 'RAM_MB=%q\n' "$INPUT_RAM_MB"
+          } > .env
+
+          set -a
+          source .env
+          set +a
+
+          if ! [[ "$RAM_MB" =~ ^[0-9]+$ ]] ||
+             (( RAM_MB < 512 || RAM_MB > 4096 )); then
+            echo "RAM must be between 512 and 4096 MB."
+            exit 1
+          fi
+
+          if [[ "$ISO_URL" != https://* ]]; then
+            echo "ISO URL must use HTTPS."
+            exit 1
+          fi
+
+          if [[ -z "$OS_NAME" ]]; then
+            echo "Instance label cannot be empty."
+            exit 1
+          fi
+
+          {
+            echo "OS_NAME=$OS_NAME"
+            echo "ISO_URL=$ISO_URL"
+            echo "RAM_MB=$RAM_MB"
+          } >> "$GITHUB_ENV"
+
+          rm -f .env
+
+          echo "Runtime configuration loaded."
+
+      # ------------------------------------------------
+      # INSTALL VM SOFTWARE
+      # ------------------------------------------------
+
+      - name: Install QEMU, noVNC and Cloudflared
+        shell: bash
+        run: |
+          set -euo pipefail
+
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 qemu-utils novnc websockify curl
-          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o cloudflared
+
+          sudo apt-get install -y \
+            qemu-system-x86 \
+            qemu-utils \
+            novnc \
+            websockify \
+            curl
+
+          curl -fL --retry 3 \
+            https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
+            -o cloudflared
+
           chmod +x cloudflared
-          sudo mv cloudflared /usr/local/bin/
+          sudo install cloudflared /usr/local/bin/cloudflared
 
-      - name: Prepare Disk & Download ISO
+      # ------------------------------------------------
+      # PREPARE VIRTUAL MACHINE
+      # ------------------------------------------------
+
+      - name: Prepare disk and download ISO
+        shell: bash
         run: |
-          mkdir -p ~/goth-vm && cd ~/goth-vm
+          set -euo pipefail
+
+          mkdir -p "$HOME/goth-vm"
+          cd "$HOME/goth-vm"
+
           qemu-img create -f qcow2 disk.qcow2 10G
-          curl -fL "${{ github.event.inputs.iso_url }}" -o boot.iso
 
-      - name: Start Public Tunnel & Boot QEMU for 2 Hours
+          curl -fL --retry 3 "$ISO_URL" -o boot.iso
+
+          echo "VM disk created."
+          echo "ISO downloaded."
+
+      # ------------------------------------------------
+      # START PUBLIC CONSOLE AND QEMU
+      # ------------------------------------------------
+
+      - name: Start Cloudflare tunnel and publish online status
+        id: online
+        shell: bash
         run: |
-          cd ~/goth-vm
-          websockify -D --web=/usr/share/novnc/ 6080 localhost:5900
-          cloudflared tunnel --url http://localhost:6080 > tunnel.log 2>&1 &
+          set -euo pipefail
 
-          for i in $(seq 1 30); do
-            TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' tunnel.log | head -n 1)
-            [ -n "$TUNNEL_URL" ] && break
-            sleep 1
+          cd "$HOME/goth-vm"
+
+          websockify \
+            --web=/usr/share/novnc/ \
+            6080 127.0.0.1:5900 \
+            > websockify.log 2>&1 &
+
+          echo $! > websockify.pid
+
+          cloudflared tunnel \
+            --no-autoupdate \
+            --url http://127.0.0.1:6080 \
+            > tunnel.log 2>&1 &
+
+          echo $! > cloudflared.pid
+
+          TUNNEL_URL=""
+
+          for i in $(seq 1 60); do
+            TUNNEL_URL=$(grep -oE \
+              'https://[a-zA-Z0-9-]+\.trycloudflare\.com' \
+              tunnel.log | head -n 1 || true)
+
+            if [[ -n "$TUNNEL_URL" ]]; then
+              break
+            fi
+
+            sleep 2
           done
 
-          echo "Public Browser Console: ${TUNNEL_URL}/vnc.html?autoconnect=true&resize=scale"
-          EXPIRES=$(date -u -d "+120 minutes" +"%H:%M UTC")
+          if [[ -z "$TUNNEL_URL" ]]; then
+            cat tunnel.log
+            echo "Cloudflare tunnel failed to start."
+            exit 1
+          fi
 
-          cat <<EOF > "${{ github.workspace }}/site/status.json"
-          {
-            "status": "online",
-            "os": "${{ github.event.inputs.os_name }}",
-            "url": "${TUNNEL_URL}",
-            "expiresAt": "${EXPIRES}"
-          }
-          EOF
+          EXPIRES=$(date -u -d "+120 minutes" +"%Y-%m-%d %H:%M UTC")
 
-          cd "${{ github.workspace }}"
-          git config user.name "goth-hosting-bot"
-          git config user.email "bot@users.noreply.github.com"
-          git add site/status.json
-          git commit -m "Set node status online" || true
-          git push || true
+          cd "$GITHUB_WORKSPACE"
 
-          cd ~/goth-vm
+          mkdir -p site
+
+          jq -n \
+            --arg os "$OS_NAME" \
+            --arg url "$TUNNEL_URL" \
+            --arg expires "$EXPIRES" \
+            '{
+              status: "online",
+              os: $os,
+              url: $url,
+              expiresAt: $expires
+            }' > site/status.json
+
+          echo "Console URL: $TUNNEL_URL"
+          echo "expiresAt=$EXPIRES" >> "$GITHUB_OUTPUT"
+
+      - name: Upload online website status
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          name: goth-pages-online
+
+      - name: Deploy online website status
+        id: online-deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: goth-pages-online
+
+      # ------------------------------------------------
+      # RUN ACTUAL QEMU
+      # ------------------------------------------------
+
+      - name: Boot QEMU for 120 minutes
+        shell: bash
+        run: |
+          cd "$HOME/goth-vm"
+
+          echo "Starting Goth Hosting virtual machine..."
+          echo "OS: $OS_NAME"
+          echo "RAM: $RAM_MB MB"
+
           timeout 120m qemu-system-x86_64 \
-            -m "${{ github.event.inputs.ram_mb }}" \
+            -machine q35 \
+            -m "$RAM_MB" \
             -smp 2 \
             -cdrom boot.iso \
             -drive file=disk.qcow2,format=qcow2 \
             -boot d \
-            -vnc :0 || true
+            -vnc 127.0.0.1:0 \
+            -display none || true
 
-      - name: Reset Status to Offline on Shutdown
+      # ------------------------------------------------
+      # SHUTDOWN AND PUBLISH OFFLINE STATUS
+      # ------------------------------------------------
+
+      - name: Stop tunnel processes
         if: always()
+        shell: bash
         run: |
-          cd "${{ github.workspace }}"
-          cat <<EOF > site/status.json
+          cd "$HOME/goth-vm" 2>/dev/null || exit 0
+
+          for file in cloudflared.pid websockify.pid; do
+            if [[ -f "$file" ]]; then
+              kill "$(cat "$file")" 2>/dev/null || true
+            fi
+          done
+
+      - name: Reset status to offline
+        if: always() && steps.pages-configure.outcome == 'success'
+        shell: bash
+        run: |
+          mkdir -p site
+
+          cat > site/status.json <<'EOF'
           {
             "status": "offline",
             "os": "None",
@@ -109,9 +315,17 @@ jobs:
             "expiresAt": ""
           }
           EOF
-          git config user.name "goth-hosting-bot"
-          git config user.email "bot@users.noreply.github.com"
-          git add site/status.json
-          git commit -m "Reset node status offline" || true
-          git push || true
+
+      - name: Upload offline website status
+        if: always() && steps.pages-configure.outcome == 'success'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+          name: goth-pages-offline
+
+      - name: Deploy offline website status
+        if: always() && steps.pages-configure.outcome == 'success'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: goth-pages-offline
           

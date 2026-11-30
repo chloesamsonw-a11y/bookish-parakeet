@@ -19,7 +19,7 @@ on:
         default: "2048"
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -40,18 +40,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 125
     steps:
-      - name: Install QEMU and noVNC
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Install QEMU, noVNC, and cloudflared
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-system-x86 qemu-utils novnc websockify
-
-      - name: Connect Tailscale (Optional)
-        if: ${{ secrets.TS_AUTHKEY != '' }}
-        uses: tailscale/github-action@v2
-        with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
-          authkey: ${{ secrets.TS_AUTHKEY }}
+          sudo apt-get install -y qemu-system-x86 qemu-utils novnc websockify curl
+          curl -fsSL https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -o cloudflared
+          chmod +x cloudflared
+          sudo mv cloudflared /usr/local/bin/
 
       - name: Prepare Disk & Download ISO
         run: |
@@ -59,12 +57,38 @@ jobs:
           qemu-img create -f qcow2 disk.qcow2 10G
           curl -fL "${{ github.event.inputs.iso_url }}" -o boot.iso
 
-      - name: Boot QEMU Node for 2 Hours (120m)
+      - name: Start Public Tunnel & Boot QEMU for 2 Hours
         run: |
           cd ~/goth-vm
           websockify -D --web=/usr/share/novnc/ 6080 localhost:5900
-          echo "Goth Hosting node '${{ github.event.inputs.os_name }}' is live for 120 minutes."
-          echo "Connect via Tailscale IP on port 6080 (noVNC browser) or VNC port 5900."
+          cloudflared tunnel --url http://localhost:6080 > tunnel.log 2>&1 &
+
+          for i in $(seq 1 30); do
+            TUNNEL_URL=$(grep -oE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' tunnel.log | head -n 1)
+            [ -n "$TUNNEL_URL" ] && break
+            sleep 1
+          done
+
+          echo "Public Browser Console: ${TUNNEL_URL}/vnc.html?autoconnect=true&resize=scale"
+          EXPIRES=$(date -u -d "+120 minutes" +"%H:%M UTC")
+
+          cat <<EOF > "${{ github.workspace }}/site/status.json"
+          {
+            "status": "online",
+            "os": "${{ github.event.inputs.os_name }}",
+            "url": "${TUNNEL_URL}",
+            "expiresAt": "${EXPIRES}"
+          }
+          EOF
+
+          cd "${{ github.workspace }}"
+          git config user.name "goth-hosting-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add site/status.json
+          git commit -m "Set node status online" || true
+          git push || true
+
+          cd ~/goth-vm
           timeout 120m qemu-system-x86_64 \
             -m "${{ github.event.inputs.ram_mb }}" \
             -smp 2 \
@@ -72,5 +96,22 @@ jobs:
             -drive file=disk.qcow2,format=qcow2 \
             -boot d \
             -vnc :0 || true
-          echo "2-hour timer expired. Shutting down and wiping runner."
+
+      - name: Reset Status to Offline on Shutdown
+        if: always()
+        run: |
+          cd "${{ github.workspace }}"
+          cat <<EOF > site/status.json
+          {
+            "status": "offline",
+            "os": "None",
+            "url": "",
+            "expiresAt": ""
+          }
+          EOF
+          git config user.name "goth-hosting-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add site/status.json
+          git commit -m "Reset node status offline" || true
+          git push || true
           

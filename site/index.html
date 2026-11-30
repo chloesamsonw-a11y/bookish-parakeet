@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Goth Hosting // Ephemeral Cloud VMs</title>
+  <style>
+    :root {
+      --bg: #09090d;
+      --panel: #12121a;
+      --border: #272235;
+      --accent: #9d4edd;
+      --accent-glow: rgba(157, 78, 221, 0.35);
+      --text: #e6e1f0;
+      --muted: #8b829e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at top, #171124 0%, var(--bg) 65%);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2.5rem 1rem;
+    }
+    header { text-align: center; max-width: 680px; margin-bottom: 2.5rem; }
+    h1 {
+      font-size: 2.4rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      text-shadow: 0 0 18px var(--accent-glow);
+    }
+    .badge {
+      display: inline-block;
+      margin-top: 0.6rem;
+      padding: 0.25rem 0.75rem;
+      border: 1px solid var(--accent);
+      border-radius: 999px;
+      font-size: 0.8rem;
+      color: #d8b4fe;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.25rem;
+      width: 100%;
+      max-width: 860px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .card h2 { font-size: 1.2rem; margin-bottom: 0.5rem; color: #f3e8ff; }
+    .card p { font-size: 0.9rem; color: var(--muted); line-height: 1.5; margin-bottom: 1.2rem; }
+    .specs { font-size: 0.8rem; color: #c084fc; margin-bottom: 1.2rem; }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 0 14px var(--accent-glow);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    button:hover { transform: translateY(-1px); opacity: 0.92; }
+    footer { margin-top: 3rem; font-size: 0.8rem; color: var(--muted); text-align: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Goth Hosting</h1>
+    <div class="badge">2-Hour Ephemeral QEMU Nodes • Auto-Wipe on Shutdown</div>
+  </header>
+
+  <main class="grid">
+    <div class="card">
+      <div>
+        <h2>Node 01 // Alpine Linux</h2>
+        <p>Ultra-fast lightweight x86_64 Linux VM running inside QEMU. Boots in seconds and stays responsive under software emulation.</p>
+        <div class="specs">2 vCPU • 2 GB RAM • 120 Min Uptime</div>
+      </div>
+      <button onclick="launchNode()">Deploy 2h Session</button>
+    </div>
+
+    <div class="card">
+      <div>
+        <h2>Node 02 // Custom ISO</h2>
+        <p>Boot any custom Linux or experimental OS image URL directly via QEMU with Tailscale or noVNC browser console access.</p>
+        <div class="specs">Custom Image URL • 120 Min Uptime</div>
+      </div>
+      <button onclick="launchNode()">Configure &amp; Boot</button>
+    </div>
+  </main>
+
+  <footer>
+    Hosted on GitHub Pages • All QEMU instances terminate and wipe local runner disks after 120 minutes.
+  </footer>
+
+  <script>
+    const GITHUB_USER = "chloesamsonw-a11y";
+    const GITHUB_REPO = "bookish-parakeet";
+
+    function launchNode() {
+      window.open(
+        `https://github.com/${GITHUB_USER}/${GITHUB_REPO}/actions/workflows/goth-host.yml`,
+        "_blank"
+      );
+    }
+  </script>
+</body>
+</html>

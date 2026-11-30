@@ -1,0 +1,76 @@
+name: Goth Hosting Platform
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+    inputs:
+      os_name:
+        description: "Instance label"
+        required: true
+        default: "Alpine-Linux-x86_64"
+      iso_url:
+        description: "Direct download URL for bootable ISO"
+        required: true
+        default: "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/x86_64/alpine-virt-3.20.3-x86_64.iso"
+      ram_mb:
+        description: "VM RAM in MB (max 4096 recommended)"
+        required: true
+        default: "2048"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy-site:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: "site"
+      - uses: actions/deploy-pages@v4
+
+  run-qemu-node:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 125
+    steps:
+      - name: Install QEMU and noVNC
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-system-x86 qemu-utils novnc websockify
+
+      - name: Connect Tailscale (Optional)
+        if: ${{ secrets.TS_AUTHKEY != '' }}
+        uses: tailscale/github-action@v2
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          authkey: ${{ secrets.TS_AUTHKEY }}
+
+      - name: Prepare Disk & Download ISO
+        run: |
+          mkdir -p ~/goth-vm && cd ~/goth-vm
+          qemu-img create -f qcow2 disk.qcow2 10G
+          curl -fL "${{ github.event.inputs.iso_url }}" -o boot.iso
+
+      - name: Boot QEMU Node for 2 Hours (120m)
+        run: |
+          cd ~/goth-vm
+          websockify -D --web=/usr/share/novnc/ 6080 localhost:5900
+          echo "Goth Hosting node '${{ github.event.inputs.os_name }}' is live for 120 minutes."
+          echo "Connect via Tailscale IP on port 6080 (noVNC browser) or VNC port 5900."
+          timeout 120m qemu-system-x86_64 \
+            -m "${{ github.event.inputs.ram_mb }}" \
+            -smp 2 \
+            -cdrom boot.iso \
+            -drive file=disk.qcow2,format=qcow2 \
+            -boot d \
+            -vnc :0 || true
+          echo "2-hour timer expired. Shutting down and wiping runner."
+          
